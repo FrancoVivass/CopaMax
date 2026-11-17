@@ -10,8 +10,9 @@ type Player = TournamentPlayer;
 type Match = TournamentMatch;
 type Sponsor = TournamentSponsor;
 type Zone = TournamentZone;
-type AdminModal='season'|'delete-season'|'delete-item'|'team'|'scorer-add'|'scorer-edit'|'player'|'sponsor'|'match'|'cups'|'owner'|null;
+type AdminModal='season'|'delete-season'|'delete-item'|'team'|'scorer-add'|'scorer-edit'|'player'|'sponsor'|'match'|'cups'|'owner'|'export-standings'|null;
 type DeleteTarget={kind:'season'|'scorer'|'player'|'sponsor'|'match'|'cup-match'|'cup-team';id:string};
+type ExportSponsorSlot={label:string;sponsorId:string;imageUrl:string;dataUrl:string;fileName:string};
 
 @Component({selector:'app-admin-page',standalone:true,imports:[CommonModule,FormsModule,VectorIconComponent],templateUrl:'./admin-page.html',styleUrl:'./admin-page.scss'})
 export class AdminPage implements OnInit {
@@ -31,6 +32,8 @@ export class AdminPage implements OnInit {
   scorers:TournamentScorer[]=[];scorerGoalEdits:Record<string,number>={};scorerForm={teamId:'',playerId:'',playerName:'',goals:0};
   scorerListSearch='';
   scorerError='';
+  exportZone:Zone='A';exportType:'standings'|'scorers'='standings';exportPreview='';exportBusy=false;private exportRenderId=0;
+  exportSponsorSlots:ExportSponsorSlot[]=[{label:'Superior izquierdo',sponsorId:'',imageUrl:'',dataUrl:'',fileName:''},{label:'Superior derecho',sponsorId:'',imageUrl:'',dataUrl:'',fileName:''},{label:'Inferior izquierdo',sponsorId:'',imageUrl:'',dataUrl:'',fileName:''},{label:'Inferior centro',sponsorId:'',imageUrl:'',dataUrl:'',fileName:''},{label:'Inferior derecho',sponsorId:'',imageUrl:'',dataUrl:'',fileName:''}];
   cupMatchForms:Record<string,{roundNumber:number;matchNumber:number;homeTeamId:string;awayTeamId:string;homeScore:number|'';awayScore:number|'';winnerTeamId:string;date:string;time:string;venue:string}>={};
   matchForm={date:'',time:'',round:1,zone:'A' as TournamentMatchZone,home:'',away:'',homeScore:'' as number|'',awayScore:'' as number|'',venue:''};
   constructor(public auth:SupabaseAuthService,private data:TournamentDataService,private cdr:ChangeDetectorRef){}
@@ -69,7 +72,68 @@ export class AdminPage implements OnInit {
     finally{this.loadingData=false;this.cdr.markForCheck();}
   }
   get canEditTournament():boolean{return !!this.activeTournamentId&&this.availableTournaments.some(t=>t.id===this.activeTournamentId);}
-  get modalTitle():string{return ({season:'Crear torneo', 'delete-season':'Eliminar torneo','delete-item':'Confirmar eliminación',team:'Agregar equipo','scorer-add':'Cargar goles','scorer-edit':'Modificar goles',player:this.editingPlayer?'Editar jugador':'Agregar jugador',sponsor:'Agregar sponsor',match:this.editingId?'Editar partido':'Agregar partido',cups:'Administrar copas',owner:'Acceso de club'} as const)[this.activeModal as Exclude<AdminModal,null>]||'';}
+  get modalTitle():string{return ({season:'Crear torneo', 'delete-season':'Eliminar torneo','delete-item':'Confirmar eliminación',team:'Agregar equipo','scorer-add':'Cargar goles','scorer-edit':'Modificar goles',player:this.editingPlayer?'Editar jugador':'Agregar jugador',sponsor:'Agregar sponsor',match:this.editingId?'Editar partido':'Agregar partido',cups:'Administrar copas',owner:'Acceso de club','export-standings':this.exportType==='scorers'?'Exportar goleadores PNG':'Exportar tabla en PNG'} as const)[this.activeModal as Exclude<AdminModal,null>]||'';}
+  get standingsForExport():Team[]{return this.teams.filter(t=>t.zone===this.exportZone).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf||a.name.localeCompare(b.name,'es'));}
+  get scorersForExport():TournamentScorer[]{return [...this.scorers].sort((a,b)=>b.goals-a.goals||a.playerName.localeCompare(b.playerName,'es')||a.teamName.localeCompare(b.teamName,'es')).slice(0,15);}
+  get scorersAvailableForExport():number{return this.scorers.length;}
+  get exportRowCount():number{return this.exportType==='scorers'?this.scorersForExport.length:this.standingsForExport.length;}
+  openStandingsExport():void{this.exportType='standings';this.openExportModal();}
+  openScorersExport():void{this.exportType='scorers';this.openExportModal();}
+  private openExportModal():void{this.openModal('export-standings');setTimeout(()=>void this.refreshExportPreview(),80);}
+  changeExportZone(zone:Zone):void{this.exportZone=zone;void this.refreshExportPreview();}
+  chooseExportSponsor(slot:ExportSponsorSlot,sponsorId:string):void{slot.sponsorId=sponsorId;slot.dataUrl='';slot.fileName='';slot.imageUrl=this.sponsors.find(s=>s.id===sponsorId)?.logo||'';void this.refreshExportPreview();}
+  loadExportSponsorFile(slot:ExportSponsorSlot,event:Event):void{const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)){this.notify('El sponsor debe ser PNG, JPG o WebP.');input.value='';return;}if(file.size>8*1024*1024){this.notify('El archivo del sponsor no puede superar 8 MB.');input.value='';return;}const reader=new FileReader();reader.onload=()=>{slot.sponsorId='';slot.dataUrl=String(reader.result||'');slot.imageUrl='';slot.fileName=file.name;void this.refreshExportPreview();};reader.readAsDataURL(file);}
+  clearExportSponsor(slot:ExportSponsorSlot):void{slot.sponsorId='';slot.dataUrl='';slot.imageUrl='';slot.fileName='';void this.refreshExportPreview();}
+  private async refreshExportPreview():Promise<void>{if(this.activeModal!=='export-standings')return;const renderId=++this.exportRenderId;try{const data=await this.createExportPng();if(renderId===this.exportRenderId)this.exportPreview=data;}catch{if(renderId===this.exportRenderId)this.exportPreview='';}}
+  async downloadExportPng():Promise<void>{this.exportBusy=true;try{const png=await this.createExportPng();this.exportPreview=png;const link=document.createElement('a');link.href=png;link.download=`copa-max-${this.activeYear}-${this.exportType==='scorers'?'goleadores':`zona-${this.exportZone.toLowerCase()}-tabla`}.png`;link.click();this.notify(this.exportType==='scorers'?'Tabla de goleadores PNG descargada.':'Tabla PNG descargada.');}catch{this.notify('No se pudo generar la imagen. Revisá las fotos de los escudos e intentá de nuevo.');}finally{this.exportBusy=false;}}
+  private async createExportPng():Promise<string>{return this.exportType==='scorers'?this.createScorersPng():this.createStandingsPng();}
+  private async createStandingsPng():Promise<string>{
+    const width=1080,height=1350,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo crear el canvas.');
+    const teams=this.standingsForExport;const images=await Promise.all([...teams.map(t=>this.loadCanvasImage(t.logo)),...this.exportSponsorSlots.map(s=>this.loadCanvasImage(s.dataUrl||s.imageUrl))]);const teamImages=images.slice(0,teams.length);const sponsorImages=images.slice(teams.length);
+    this.drawStandingsGraphic(ctx,width,height,teams,teamImages,sponsorImages);return canvas.toDataURL('image/png');
+  }
+  private async createScorersPng():Promise<string>{
+    const width=1080,rowY=302,rowEnd=1045,rowH=(rowEnd-rowY)/Math.max(10,this.scorersForExport.length),bottomY=1110,height=1350,canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo crear el canvas.');
+    const scorers=this.scorersForExport;const images=await Promise.all([...scorers.map(s=>this.loadCanvasImage(s.teamLogo)),...this.exportSponsorSlots.map(s=>this.loadCanvasImage(s.dataUrl||s.imageUrl))]);const scorerImages=images.slice(0,scorers.length),sponsorImages=images.slice(scorers.length);
+    this.drawScorersGraphic(ctx,width,height,bottomY,rowH,scorers,scorerImages,sponsorImages);return canvas.toDataURL('image/png');
+  }
+  private loadCanvasImage(source:string):Promise<HTMLImageElement|null>{if(!source)return Promise.resolve(null);return new Promise(resolve=>{const img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=source;});}
+  private canvasFontSizeToFit(ctx:CanvasRenderingContext2D,text:string,weight:number,family:string,maxWidth:number,preferred:number,minimum=12):number{for(let size=preferred;size>minimum;size--){ctx.font=`${weight} ${size}px ${family}`;if(ctx.measureText(text).width<=maxWidth)return size;}return minimum;}
+  private drawStandingsGraphic(ctx:CanvasRenderingContext2D,w:number,h:number,teams:Team[],teamImages:(HTMLImageElement|null)[],sponsorImages:(HTMLImageElement|null)[]):void{
+    ctx.fillStyle='#02070c';ctx.fillRect(0,0,w,h);const glow=ctx.createRadialGradient(w*.5,h*.42,60,w*.5,h*.42,830);glow.addColorStop(0,'#099af4');glow.addColorStop(.54,'#006ad2');glow.addColorStop(1,'#02070c');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.filter='blur(18px)';ctx.fillStyle='#f8fbffbb';ctx.beginPath();ctx.ellipse(540,710,230,920,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='950 300px Impact, sans-serif';ctx.textAlign='center';ctx.fillText('COPA',530,970);ctx.restore();
+    const shard=(pts:number[][],color:string)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);pts.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();};
+    shard([[0,55],[96,0],[35,104]],'#173eff');shard([[0,295],[85,250],[25,327]],'#143cff');shard([[0,430],[62,397],[0,477]],'#fff');shard([[0,642],[70,608],[0,681]],'#173eff');shard([[0,780],[50,750],[0,831]],'#fff');shard([[0,1008],[91,962],[0,1061]],'#143cff');shard([[1080,42],[1000,0],[1047,103]],'#fff');shard([[1080,370],[1022,351],[1080,421]],'#173eff');shard([[1080,642],[1008,611],[1080,692]],'#143cff');shard([[1080,1002],[1000,972],[1080,1081]],'#fff');shard([[1080,1155],[1008,1127],[1080,1223]],'#173eff');
+    const drawContain=(img:HTMLImageElement|null,x:number,y:number,bw:number,bh:number,pad=12)=>{if(!img)return;ctx.fillStyle='#f8f8f6';ctx.fillRect(x,y,bw,bh);const scale=Math.min((bw-pad*2)/img.naturalWidth,(bh-pad*2)/img.naturalHeight);const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;ctx.drawImage(img,x+(bw-iw)/2,y+(bh-ih)/2,iw,ih);};
+    drawContain(sponsorImages[0],16,9,354,197,8);drawContain(sponsorImages[1],728,9,308,186,8);
+    ctx.textAlign='center';ctx.fillStyle='#ffd21a';ctx.font='900 38px Impact, "Arial Narrow", sans-serif';ctx.fillText('COPA MAX',540,39);
+    ctx.fillStyle='#fff';ctx.font='950 126px Impact, "Arial Narrow", sans-serif';ctx.fillText(`ZONA ${this.exportZone}`,540,174);
+    const x=156,tableW=782,headY=218,headH=62,rowY=302,rowEnd=1095,posW=79,teamW=254,statW=(tableW-posW-teamW)/6,rowH=teams.length?Math.min(88,(rowEnd-rowY)/teams.length):78;
+    ctx.fillStyle='#ffcf16';ctx.fillRect(x,headY,tableW,headH);ctx.fillStyle='#153bd6';ctx.font='800 23px "Arial Narrow", Arial, sans-serif';ctx.textAlign='center';const labels=['POS','EQUIPO','PJ','GF','G','E','P','PTS'];const centers=[x+posW/2,x+posW+teamW/2,...Array.from({length:6},(_,i)=>x+posW+teamW+statW*(i+.5))];labels.forEach((label,i)=>ctx.fillText(label,centers[i],headY+40));
+    teams.forEach((team,index)=>{const y=rowY+index*rowH;ctx.fillStyle=index%2?'#1b34b7':'#123ffa';ctx.fillRect(x+posW,y,tableW-posW,rowH+.5);ctx.fillStyle='#fff';ctx.fillRect(x,y,posW,rowH+.5);ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillStyle='#1d1d1d';ctx.font=`700 ${Math.min(25,rowH*.34)}px Arial, sans-serif`;ctx.fillText(String(index+1),x+posW/2,y+rowH/2);
+      const teamCellX=x+posW,logoSlot=54,logoSize=Math.min(50,rowH*.72),logoX=teamCellX+teamW-logoSlot-12,nameX=teamCellX+30,nameMaxWidth=Math.max(30,logoX-12-nameX);ctx.textAlign='left';ctx.fillStyle='#fff';const teamLabel=team.name.toLocaleUpperCase('es');ctx.font=`500 ${this.canvasFontSizeToFit(ctx,teamLabel,500,'"Arial Narrow", Arial, sans-serif',nameMaxWidth,Math.min(26,rowH*.34),12)}px "Arial Narrow", Arial, sans-serif`;ctx.fillText(teamLabel,nameX,y+rowH/2);const logo=teamImages[index];if(logo){const scale=Math.min(logoSize/logo.naturalWidth,logoSize/logo.naturalHeight);const iw=logo.naturalWidth*scale,ih=logo.naturalHeight*scale;ctx.drawImage(logo,logoX+(logoSlot-iw)/2,y+(rowH-ih)/2,iw,ih);}
+      const values=[team.played,team.gf,team.won,team.drawn,team.lost,team.pts];values.forEach((value,i)=>{ctx.textAlign='center';ctx.fillStyle=i===5?'#ffcf16':'#fff';ctx.font=`500 ${Math.min(25,rowH*.34)}px "Arial Narrow", Arial, sans-serif`;ctx.fillText(String(value),x+posW+teamW+statW*(i+.5),y+rowH/2);});ctx.textBaseline='alphabetic';
+    });
+    drawContain(sponsorImages[2],24,1110,230,235,7);drawContain(sponsorImages[3],482,1106,166,239,7);drawContain(sponsorImages[4],800,1124,240,208,7);
+  }
+  private drawScorersGraphic(ctx:CanvasRenderingContext2D,w:number,h:number,bottomY:number,rowH:number,scorers:TournamentScorer[],teamImages:(HTMLImageElement|null)[],sponsorImages:(HTMLImageElement|null)[]):void{
+    ctx.fillStyle='#02070c';ctx.fillRect(0,0,w,h);const glow=ctx.createRadialGradient(w*.5,h*.34,60,w*.5,h*.34,Math.max(830,h*.62));glow.addColorStop(0,'#099af4');glow.addColorStop(.54,'#006ad2');glow.addColorStop(1,'#02070c');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.filter='blur(18px)';ctx.fillStyle='#f8fbff9c';ctx.beginPath();ctx.ellipse(540,h*.5,230,h*.47,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='950 300px Impact, sans-serif';ctx.textAlign='center';ctx.fillText('COPA MAX',530,h*.69);ctx.restore();
+    const shard=(pts:number[][],color:string)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);pts.slice(1).forEach(p=>ctx.lineTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();};
+    shard([[0,55],[96,0],[35,104]],'#173eff');shard([[0,295],[85,250],[25,327]],'#143cff');shard([[0,430],[62,397],[0,477]],'#fff');shard([[0,642],[70,608],[0,681]],'#173eff');shard([[0,780],[50,750],[0,831]],'#fff');shard([[0,1008],[91,962],[0,1061]],'#143cff');shard([[1080,42],[1000,0],[1047,103]],'#fff');shard([[1080,370],[1022,351],[1080,421]],'#173eff');shard([[1080,642],[1008,611],[1080,692]],'#143cff');shard([[1080,1002],[1000,972],[1080,1081]],'#fff');shard([[1080,1155],[1008,1127],[1080,1223]],'#173eff');
+    const drawContain=(img:HTMLImageElement|null,x:number,y:number,bw:number,bh:number,pad=12)=>{if(!img)return;ctx.fillStyle='#f8f8f6';ctx.fillRect(x,y,bw,bh);const scale=Math.min((bw-pad*2)/img.naturalWidth,(bh-pad*2)/img.naturalHeight);const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;ctx.drawImage(img,x+(bw-iw)/2,y+(bh-ih)/2,iw,ih);};
+    drawContain(sponsorImages[0],16,9,354,197,8);drawContain(sponsorImages[1],728,9,308,186,8);
+    ctx.textAlign='center';ctx.fillStyle='#ffd21a';ctx.font='900 38px Impact, "Arial Narrow", sans-serif';ctx.fillText('COPA MAX',540,39);ctx.fillStyle='#fff';ctx.font='950 78px Impact, "Arial Narrow", sans-serif';ctx.fillText('GOLEADORES',540,160,330);
+    const x=156,tableW=782,headY=218,headH=62,posW=76,playerW=330,teamW=248,goalsW=tableW-posW-playerW-teamW;
+    ctx.fillStyle='#ffcf16';ctx.fillRect(x,headY,tableW,headH);ctx.fillStyle='#153bd6';ctx.font='800 22px "Arial Narrow", Arial, sans-serif';ctx.textAlign='center';const labels=['POS','JUGADOR','EQUIPO','GOLES'];const centers=[x+posW/2,x+posW+playerW/2,x+posW+playerW+teamW/2,x+posW+playerW+teamW+goalsW/2];labels.forEach((label,i)=>ctx.fillText(label,centers[i],headY+40));
+    scorers.forEach((scorer,index)=>{const y=302+index*rowH,teamCellX=x+posW+playerW;ctx.fillStyle=index%2?'#1b34b7':'#123ffa';ctx.fillRect(x+posW,y,tableW-posW,rowH+.5);ctx.fillStyle='#fff';ctx.fillRect(x,y,posW,rowH+.5);ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillStyle='#1d1d1d';ctx.font='700 22px Arial, sans-serif';ctx.fillText(String(index+1),x+posW/2,y+rowH/2);
+      ctx.textAlign='left';ctx.fillStyle='#fff';const playerName=scorer.playerName.toLocaleUpperCase('es'),nameMaxWidth=playerW-43;ctx.font=`500 ${this.canvasFontSizeToFit(ctx,playerName,500,'"Arial Narrow", Arial, sans-serif',nameMaxWidth,Math.min(22,rowH*.4),12)}px "Arial Narrow", Arial, sans-serif`;ctx.fillText(playerName,x+posW+23,y+rowH/2);
+      const logoSlot=48,logoSize=Math.min(42,rowH*.76),logoX=teamCellX+teamW-logoSlot-12,nameX=teamCellX+19,nameMax=logoX-10-nameX,teamName=scorer.teamName.toLocaleUpperCase('es');ctx.font=`500 ${this.canvasFontSizeToFit(ctx,teamName,500,'"Arial Narrow", Arial, sans-serif',nameMax,Math.min(20,rowH*.37),12)}px "Arial Narrow", Arial, sans-serif`;ctx.fillText(teamName,nameX,y+rowH/2);const logo=teamImages[index];if(logo){const scale=Math.min(logoSize/logo.naturalWidth,logoSize/logo.naturalHeight);const iw=logo.naturalWidth*scale,ih=logo.naturalHeight*scale;ctx.drawImage(logo,logoX+(logoSlot-iw)/2,y+(rowH-ih)/2,iw,ih);}
+      ctx.textAlign='center';ctx.fillStyle='#ffcf16';ctx.font=`700 ${Math.min(24,rowH*.42)}px "Arial Narrow", Arial, sans-serif`;ctx.fillText(String(scorer.goals),x+posW+playerW+teamW+goalsW/2,y+rowH/2);ctx.textBaseline='alphabetic';
+    });
+    shard([[0,bottomY+15],[16,bottomY+9],[0,bottomY+42]],'#173eff');shard([[1080,bottomY+34],[1064,bottomY+27],[1080,bottomY+62]],'#fff');
+    drawContain(sponsorImages[2],24,bottomY,230,235,7);drawContain(sponsorImages[3],482,bottomY-4,166,239,7);drawContain(sponsorImages[4],800,bottomY+14,240,208,7);
+  }
   tournamentsForYear(year:number):TournamentSummary[]{return this.availableTournaments.filter(t=>t.year===Number(year)).sort((a,b)=>a.edition-b.edition);}
   async selectYear(year:number):Promise<void>{
     this.activeYear=Number(year);const first=this.tournamentsForYear(this.activeYear)[0];
