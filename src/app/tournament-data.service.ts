@@ -3,7 +3,7 @@ import { supabase } from './supabase-client';
 
 export type TournamentZone = 'A' | 'B';
 export type TournamentMatchZone = TournamentZone | 'INTERZONAL';
-export interface TournamentSummary { id:string; year:number; edition:number; name:string; }
+export interface TournamentSummary { id:string; year:number; edition:number; name:string; roundCount:number; activeRound:number; }
 export interface TournamentTeam { id:string; name:string; zone:TournamentZone; logo:string; played:number; won:number; drawn:number; lost:number; gf:number; ga:number; pts:number; slug?:string; }
 export interface TournamentPlayer { id:string; teamId:string; name:string; number:number|null; photoUrl?:string; }
 export interface TournamentMatch { id:string; date:string|null; time:string|null; round:number; zone:TournamentMatchZone; home:string; away:string; homeScore:number|null; awayScore:number|null; venue:string; }
@@ -16,7 +16,7 @@ export interface TeamAchievement {id:string;teamId:string;title:string;descripti
 export interface TeamGalleryImage {id:string;teamId:string;url:string;caption:string;}
 export interface TeamProfileMatch {id:string;round:number;date:string|null;time:string|null;venue:string;zone:TournamentMatchZone;home:string;away:string;homeName:string;awayName:string;homeLogo:string;awayLogo:string;homeScore:number|null;awayScore:number|null;}
 export interface TeamProfileData {team:TournamentTeam;slug:string;seasonYear:number;tournamentName:string;profileStyle:'stadium'|'heritage'|'street';description:string;tagline:string;coachName:string;coachPhotoUrl:string;bannerUrl:string;city:string;foundedYear:number|null;instagramUrl:string;facebookUrl:string;whatsapp:string;accentColor:string;staff:TeamStaffMember[];achievements:TeamAchievement[];players:TournamentPlayer[];gallery:TeamGalleryImage[];matches:TeamProfileMatch[];}
-export type PostseasonCupType='ORO'|'PLATA';
+export type PostseasonCupType=string;
 export interface PostseasonCupEntry {id:string;cupId:string;teamId:string;seed:number;teamName:string;zone:TournamentZone;logo:string;}
 export interface PostseasonCupMatch {id:string;cupId:string;roundNumber:number;matchNumber:number;date:string|null;time:string|null;homeTeamId:string;awayTeamId:string;homeName:string;awayName:string;homeLogo:string;awayLogo:string;homeScore:number|null;awayScore:number|null;winnerTeamId:string|null;venue:string;}
 export interface PostseasonCup {id:string;tournamentId:string;tournamentName:string;seasonYear:number;type:PostseasonCupType;championTeamId:string|null;championTeamName:string;entries:PostseasonCupEntry[];matches:PostseasonCupMatch[];}
@@ -32,11 +32,11 @@ export class TournamentDataService {
     return (data||[]).map(row=>Number(row.season_year));
   }
   async getTournaments(year?:number):Promise<TournamentSummary[]> {
-    let request=this.client().from('tournaments').select('id,season_year,edition,name').order('season_year',{ascending:false}).order('edition');
+    let request=this.client().from('tournaments').select('id,season_year,edition,name,round_count,active_round').order('season_year',{ascending:false}).order('edition');
     if(year!==undefined)request=request.eq('season_year',year);
     const {data,error}=await request;
     if(error)throw error;
-    return (data||[]).map((r:any):TournamentSummary=>({id:r.id,year:Number(r.season_year),edition:Number(r.edition),name:r.name}));
+    return (data||[]).map((r:any):TournamentSummary=>({id:r.id,year:Number(r.season_year),edition:Number(r.edition),name:r.name,roundCount:Math.max(1,Number(r.round_count)||18),activeRound:Math.max(1,Number(r.active_round)||1)}));
   }
   async loadTournament(tournamentId:string):Promise<TournamentData> {
     const client=this.client();
@@ -144,16 +144,17 @@ export class TournamentDataService {
     return {email:data.email,temporaryPassword:data.temporaryPassword};
   }
 
-  async createTournament(year:number,name:string):Promise<TournamentSummary>{
+  async createTournament(year:number,name:string,roundCount:number):Promise<TournamentSummary>{
     const client=this.client();
     const {error:seasonError}=await client.from('seasons').upsert({season_year:year},{onConflict:'season_year'});
     if(seasonError)throw seasonError;
     const existing=await this.getTournaments(year);if(existing.length>=2)throw new Error(`El año ${year} ya tiene sus dos torneos.`);
     const edition=existing.reduce((max,t)=>Math.max(max,t.edition),0)+1;
-    const {data,error}=await client.from('tournaments').insert({season_year:year,edition,name:name.trim()||`Torneo ${edition}`}).select('id,season_year,edition,name').single();
+    const {data,error}=await client.from('tournaments').insert({season_year:year,edition,name:name.trim()||`Torneo ${edition}`,round_count:roundCount,active_round:1}).select('id,season_year,edition,name,round_count,active_round').single();
     if(error)throw error;
-    return {id:data.id,year:Number(data.season_year),edition:Number(data.edition),name:data.name};
+    return {id:data.id,year:Number(data.season_year),edition:Number(data.edition),name:data.name,roundCount:Number(data.round_count)||roundCount,activeRound:Number(data.active_round)||1};
   }
+  async setTournamentActiveRound(tournamentId:string,round:number):Promise<void>{this.requireTournament(tournamentId);const {error}=await this.client().from('tournaments').update({active_round:round}).eq('id',tournamentId);if(error)throw error;}
   async deleteTournament(tournamentId:string):Promise<void>{
     this.requireTournament(tournamentId);
     const {error}=await this.client().from('tournaments').delete().eq('id',tournamentId);
@@ -218,7 +219,7 @@ export class TournamentDataService {
     if(entryError)throw entryError;if(matchError)throw matchError;
     return (cups||[]).map((c:any):PostseasonCup=>{const tournament=Array.isArray(c.tournaments)?c.tournaments[0]:c.tournaments;const champion=Array.isArray(c.champion)?c.champion[0]:c.champion;return {id:c.id,tournamentId:c.tournament_id,tournamentName:tournament?.name||'Torneo',seasonYear:Number(tournament?.season_year||new Date().getFullYear()),type:c.cup_type,championTeamId:c.champion_team_id||null,championTeamName:champion?.name||'',entries:(entries||[]).filter((e:any)=>e.cup_id===c.id).map((e:any)=>{const t=Array.isArray(e.teams)?e.teams[0]:e.teams;return {id:e.id,cupId:e.cup_id,teamId:e.team_id,seed:Number(e.seed),teamName:t?.name||'Equipo',zone:t?.zone||'A',logo:t?.logo_url||''};}),matches:(matches||[]).filter((m:any)=>m.cup_id===c.id).map((m:any)=>{const home=Array.isArray(m.home_team)?m.home_team[0]:m.home_team,away=Array.isArray(m.away_team)?m.away_team[0]:m.away_team;return {id:m.id,cupId:m.cup_id,roundNumber:Number(m.round_number),matchNumber:Number(m.match_number),date:m.scheduled_date||null,time:m.scheduled_time?.slice(0,5)||null,homeTeamId:m.home_team_id,awayTeamId:m.away_team_id,homeName:home?.name||'Equipo',awayName:away?.name||'Equipo',homeLogo:home?.logo_url||'',awayLogo:away?.logo_url||'',homeScore:m.home_score===null?null:Number(m.home_score),awayScore:m.away_score===null?null:Number(m.away_score),winnerTeamId:m.winner_team_id||null,venue:m.venue||''};})};});
   }
-  async createPostseasonCup(tournamentId:string,type:PostseasonCupType,qualifiedTeams:Array<{teamId:string;seed:number}>):Promise<void>{
+  async createPostseasonCup(tournamentId:string,type:PostseasonCupType,qualifiedTeams:Array<{teamId:string;seed:number}>=[]):Promise<void>{
     this.requireTournament(tournamentId);
     const {data,error}=await this.client().from('postseason_cups').insert({tournament_id:tournamentId,cup_type:type}).select('id').single();if(error)throw error;
     if(!qualifiedTeams.length)return;

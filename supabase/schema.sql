@@ -12,6 +12,8 @@ create table if not exists public.tournaments (
   season_year smallint not null references public.seasons(season_year) on delete cascade,
   edition smallint not null check (edition between 1 and 2),
   name text not null check (length(trim(name)) between 2 and 80),
+  round_count smallint not null default 18 check (round_count between 1 and 60),
+  active_round smallint not null default 1 check (active_round between 1 and 60),
   created_at timestamptz not null default now(),
   unique (season_year, edition)
 );
@@ -264,7 +266,7 @@ create index if not exists tournament_scorers_rank_idx on public.tournament_scor
 create table if not exists public.postseason_cups (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null references public.tournaments(id) on delete cascade,
-  cup_type text not null check (cup_type in ('ORO','PLATA')),
+  cup_type text not null check (length(trim(cup_type)) between 2 and 40),
   champion_team_id uuid references public.teams(id) on delete set null,
   created_at timestamptz not null default now(),
   unique (tournament_id,cup_type)

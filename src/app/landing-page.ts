@@ -14,7 +14,7 @@ interface Sponsor {id:string;name:string;logo:string;url:string;category:string;
 @Component({selector:'app-landing-page',standalone:true,imports:[CommonModule,FormsModule,RouterLink,VectorIconComponent],templateUrl:'./landing-page.html',styleUrl:'./landing-page.scss'})
 export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   menuOpen=false;activeZone:Zone='A';activeMatchZone:MatchZone='ALL';activeView:'fixture'|'results'='fixture';
-  activeYear=new Date().getFullYear();availableYears:number[]=[];availableTournaments:TournamentSummary[]=[];activeTournamentId='';loadingData=false;
+  activeYear=new Date().getFullYear();availableYears:number[]=[];availableTournaments:TournamentSummary[]=[];activeTournamentId='';activeRound=1;loadingData=false;
   teams:Team[]=[];matches:Match[]=[];rounds:number[]=[];selectedRound=0;sponsors:Sponsor[]=[];postseasonCups:PostseasonCup[]=[];scorers:TournamentScorer[]=[];
   private revealObserver?:IntersectionObserver;
   private upcomingSliderTimer?:ReturnType<typeof setInterval>;
@@ -52,7 +52,21 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   get zoneTeams():Team[]{return this.teams.filter(t=>t.zone===this.activeZone).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf||a.name.localeCompare(b.name));}
   get visibleMatches():Match[]{return this.matches.filter(m=>(this.activeMatchZone==='ALL'||m.zone===this.activeMatchZone)&&(this.selectedRound===0||m.round===this.selectedRound)&&(this.activeView==='results'?m.homeScore!==null:m.homeScore===null)).sort((a,b)=>`${a.date||'9999'} ${a.time||''}`.localeCompare(`${b.date||'9999'} ${b.time||''}`));}
   get completedCount():number{return this.matches.filter(m=>m.homeScore!==null).length;}
-  get upcomingMatches():Match[]{const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;return this.matches.filter(m=>m.homeScore===null).sort((a,b)=>{const dateA=a.date?.split('T')[0]||'';const dateB=b.date?.split('T')[0]||'';const groupA=!dateA?1:dateA>=today?0:2;const groupB=!dateB?1:dateB>=today?0:2;return groupA-groupB||(groupA===2?dateB.localeCompare(dateA):dateA.localeCompare(dateB))||(a.time||'').localeCompare(b.time||'')||a.round-b.round;});}
+  private matchComplete(match:Match):boolean{return match.homeScore!==null&&match.awayScore!==null;}
+  private matchPending(match:Match):boolean{return !this.matchComplete(match);}
+  private localToday():string{const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
+  private matchDay(match:Match):string{return match.date?.split('T')[0]||'';}
+  private teamCompletedRound(teamId:string,round:number):boolean{return this.matches.some(match=>match.round===round&&(match.home===teamId||match.away===teamId)&&this.matchComplete(match));}
+  get upcomingMatches():Match[]{
+    const pending=this.matches.filter(match=>this.matchPending(match));if(!pending.length)return [];
+    const today=this.localToday();const rounds=[...new Set(pending.map(match=>match.round))].sort((a,b)=>a-b);
+    const configuredRound=Math.max(1,this.activeRound||1);const scheduledRound=rounds.find(round=>pending.some(match=>match.round===round&&(!this.matchDay(match)||this.matchDay(match)>=today)))??rounds[0];const activeRound=rounds.includes(configuredRound)?configuredRound:scheduledRound;
+    // Las fechas anteriores siempre conservan sus partidos pendientes: pueden ser aplazados
+    // con fecha nueva o todavía no tener día confirmado.
+    const overduePending=pending.filter(match=>match.round<activeRound);
+    const selected=pending.filter(match=>match.round===activeRound||overduePending.includes(match)||(match.round>activeRound&&this.teamCompletedRound(match.home,match.round-1)&&this.teamCompletedRound(match.away,match.round-1)));
+    return selected.sort((a,b)=>a.round-b.round||this.matchDay(a).localeCompare(this.matchDay(b))||(a.time||'').localeCompare(b.time||''));
+  }
   get currentUpcomingMatch():Match|undefined{return this.upcomingMatches[this.activeUpcomingIndex];}
   private resetUpcomingSlider():void{if(this.upcomingSliderTimer)clearInterval(this.upcomingSliderTimer);this.activeUpcomingIndex=0;if(this.upcomingMatches.length>1)this.upcomingSliderTimer=setInterval(()=>this.moveUpcomingMatch(1),6000);}
   get safeUpcomingIndex():number{return Math.min(this.activeUpcomingIndex,Math.max(0,this.upcomingMatches.length-1));}
@@ -65,7 +79,7 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   async loadTournament(id:string):Promise<void>{
     const tournament=this.availableTournaments.find(t=>t.id===id);if(!tournament)return;
     this.activeYear=tournament.year;this.activeTournamentId=tournament.id;this.loadingData=true;this.cdr.markForCheck();
-    try{const data=await this.data.loadTournament(id);this.teams=data.teams;this.matches=data.matches;this.sponsors=data.sponsors;this.refreshRounds();this.selectedRound=0;this.activeMatchZone='ALL';this.resetUpcomingSlider();try{this.postseasonCups=await this.data.loadPostseasonCups(id);}catch{this.postseasonCups=[];}try{this.scorers=await this.data.loadTournamentScorers(id);}catch{this.scorers=[];}}
+    try{this.activeRound=Math.max(1,tournament.activeRound||1);const data=await this.data.loadTournament(id);this.teams=data.teams;this.matches=data.matches;this.sponsors=data.sponsors;this.refreshRounds();this.selectedRound=0;this.activeMatchZone='ALL';this.resetUpcomingSlider();try{this.postseasonCups=await this.data.loadPostseasonCups(id);}catch{this.postseasonCups=[];}try{this.scorers=await this.data.loadTournamentScorers(id);}catch{this.scorers=[];}}
     catch{this.clearTournament();}
     finally{this.loadingData=false;this.cdr.markForCheck();requestAnimationFrame(()=>this.observeRevealElements());}
   }
