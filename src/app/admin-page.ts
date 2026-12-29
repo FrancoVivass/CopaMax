@@ -293,7 +293,14 @@ export class AdminPage implements OnInit {
   resetMatch():void{this.editingId='';this.matchForm={date:'',time:'',round:this.rounds[0]||1,zone:'A',home:'',away:'',homeScore:'',awayScore:'',venue:''};}
   private async refreshStandings():Promise<void>{const fresh=await this.data.loadTournament(this.activeTournamentId);this.teams=fresh.teams;this.players=fresh.players;this.matches=fresh.matches;this.sponsors=fresh.sponsors;this.refreshRounds();}
   rankedTeams(zone:Zone):Team[]{return this.teams.filter(t=>t.zone===zone).slice().sort((a,b)=>(b.pts-a.pts)||((b.gf-b.ga)-(a.gf-a.ga))||(b.gf-a.gf)||a.name.localeCompare(b.name,'es'));}
-  qualifiers(type:PostseasonCupType):Team[]{const first=type==='PLATA'?4:0;return (['A','B'] as Zone[]).flatMap(z=>this.rankedTeams(z).slice(first,first+4));}
+  qualifiers(type:PostseasonCupType):Team[]{
+    const first=type==='PLATA'?4:0;
+    const zoneA=this.rankedTeams('A').slice(first,first+4);
+    const zoneB=this.rankedTeams('B').slice(first,first+4);
+    // Cuartos cruzados: 1.º A vs 4.º B, 2.º A vs 3.º B,
+    // 3.º A vs 2.º B y 4.º A vs 1.º B. Plata usa los puestos 5.º–8.º.
+    return [zoneA[0],zoneB[3],zoneA[1],zoneB[2],zoneA[2],zoneB[1],zoneA[3],zoneB[0]].filter((team):team is Team=>!!team);
+  }
   cup(type:PostseasonCupType):PostseasonCup|undefined{return this.postseasonCups.find(c=>c.type===type);}
   allLeagueMatchesComplete():boolean{return this.matches.length>0&&this.matches.every(m=>m.homeScore!==null&&m.awayScore!==null);}
   cupRoundName(round:number):string{return round===1?'CUARTOS DE FINAL':round===2?'SEMIFINAL':'FINAL';}
