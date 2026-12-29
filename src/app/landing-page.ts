@@ -13,7 +13,7 @@ interface Sponsor {id:string;name:string;logo:string;url:string;category:string;
 
 @Component({selector:'app-landing-page',standalone:true,imports:[CommonModule,FormsModule,RouterLink,VectorIconComponent],templateUrl:'./landing-page.html',styleUrl:'./landing-page.scss'})
 export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
-  menuOpen=false;activeZone:Zone='A';activeMatchZone:MatchZone='ALL';activeView:'fixture'|'results'='fixture';
+  menuOpen=false;activeZone:Zone='A';activeMatchZone:MatchZone='ALL';activeView:'fixture'|'results'='fixture';competitionView:'table'|'cups'='table';activeCupType:'ORO'|'PLATA'='ORO';
   activeYear=new Date().getFullYear();availableYears:number[]=[];availableTournaments:TournamentSummary[]=[];activeTournamentId='';activeRound=1;loadingData=false;
   teams:Team[]=[];matches:Match[]=[];rounds:number[]=[];selectedRound=0;sponsors:Sponsor[]=[];postseasonCups:PostseasonCup[]=[];scorers:TournamentScorer[]=[];
   private revealObserver?:IntersectionObserver;
@@ -72,6 +72,8 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   get safeUpcomingIndex():number{return Math.min(this.activeUpcomingIndex,Math.max(0,this.upcomingMatches.length-1));}
   moveUpcomingMatch(direction:number,fromTimer=false):void{const total=this.upcomingMatches.length;if(total<2)return;this.activeUpcomingIndex=(this.safeUpcomingIndex+direction+total)%total;if(!fromTimer){if(this.upcomingSliderTimer)clearInterval(this.upcomingSliderTimer);this.upcomingSliderTimer=setInterval(()=>this.moveUpcomingMatch(1,true),6000);}this.cdr.markForCheck();}
   team(id:string):Team|undefined{return this.teams.find(t=>t.id===id);}
+  get selectedCup():PostseasonCup|undefined{return this.postseasonCups.find(cup=>cup.type===this.activeCupType);}
+  setCompetitionView(view:'table'|'cups'):void{this.competitionView=view;if(view==='cups'&&!this.selectedCup)this.activeCupType=this.postseasonCups[0]?.type==='PLATA'?'PLATA':'ORO';}
   cupRoundName(round:number):string{return round===1?'CUARTOS':round===2?'SEMIFINAL':'FINAL';}
   cupWinner(match:PostseasonCupMatch):string{if(match.homeScore===null||match.awayScore===null)return '';if(match.homeScore===match.awayScore)return match.winnerTeamId?this.team(match.winnerTeamId)?.name||'Ganador a confirmar':'Ganador por penales a confirmar';return this.team(match.homeScore>match.awayScore?match.homeTeamId:match.awayTeamId)?.name||'Ganador';}
   tournamentsForYear(year:number):TournamentSummary[]{return this.availableTournaments.filter(t=>t.year===Number(year)).sort((a,b)=>a.edition-b.edition);}
@@ -79,7 +81,7 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   async loadTournament(id:string):Promise<void>{
     const tournament=this.availableTournaments.find(t=>t.id===id);if(!tournament)return;
     this.activeYear=tournament.year;this.activeTournamentId=tournament.id;this.loadingData=true;this.cdr.markForCheck();
-    try{this.activeRound=Math.max(1,tournament.activeRound||1);const data=await this.data.loadTournament(id);this.teams=data.teams;this.matches=data.matches;this.sponsors=data.sponsors;this.refreshRounds();this.selectedRound=0;this.activeMatchZone='ALL';this.resetUpcomingSlider();try{this.postseasonCups=await this.data.loadPostseasonCups(id);}catch{this.postseasonCups=[];}try{this.scorers=await this.data.loadTournamentScorers(id);}catch{this.scorers=[];}}
+    try{this.activeRound=Math.max(1,tournament.activeRound||1);const data=await this.data.loadTournament(id);this.teams=data.teams;this.matches=data.matches;this.sponsors=data.sponsors;this.refreshRounds();this.selectedRound=0;this.activeMatchZone='ALL';this.resetUpcomingSlider();try{this.postseasonCups=await this.data.loadPostseasonCups(id);this.competitionView=this.postseasonCups.length?'cups':'table';this.activeCupType=this.postseasonCups.some(cup=>cup.type==='ORO')?'ORO':'PLATA';}catch{this.postseasonCups=[];this.competitionView='table';}try{this.scorers=await this.data.loadTournamentScorers(id);}catch{this.scorers=[];}}
     catch{this.clearTournament();}
     finally{this.loadingData=false;this.cdr.markForCheck();requestAnimationFrame(()=>this.observeRevealElements());}
   }
