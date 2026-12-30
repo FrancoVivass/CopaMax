@@ -250,6 +250,9 @@
         Ver copas <span>✦</span>
       </button>
     </div>
+    <div class="cup-presentation" *ngIf="cupPresentationVisible" [class.is-playing]="cupPresentationStarted" role="dialog" aria-modal="true" aria-label="Presentación de la copa">
+      <div class="cup-presentation-glow"></div><div class="cup-presentation-content"><span class="cup-presentation-kicker">COPA MAX · {{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }}</span><h2>{{ cupPresentationStarted ? 'El camino empieza ahora.' : 'El camino a la copa.' }}</h2><p>{{ cupPresentationStarted ? 'Cuartos. Semifinales. Una final. Un solo campeón.' : 'Mirá cómo se define el torneo.' }}</p><div class="presentation-stage"><span class="presentation-team presentation-team-left">CUARTOS</span><span class="presentation-team presentation-team-right">CUARTOS</span><span class="presentation-semifinal presentation-semifinal-left">SEMIFINAL</span><span class="presentation-semifinal presentation-semifinal-right">SEMIFINAL</span><img [src]="activeCupType === 'ORO' ? '/assets/trofeo-copa-oro.png' : '/assets/trofeo-copa-plata.png'" [alt]="'Trofeo '+activeCupType" /><strong>FINAL</strong></div><button class="presentation-start" *ngIf="!cupPresentationStarted" (click)="startCupPresentation()">VER LA PRESENTACIÓN <span>↗</span></button><button class="presentation-skip" *ngIf="!cupPresentationStarted" (click)="skipCupPresentation()">SALTAR</button></div>
+    </div>
     <div class="standings-card" *ngIf="competitionView === 'table'">
       <div class="card-heading">
         <div>
