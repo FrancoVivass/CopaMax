@@ -73,6 +73,9 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   moveUpcomingMatch(direction:number,fromTimer=false):void{const total=this.upcomingMatches.length;if(total<2)return;this.activeUpcomingIndex=(this.safeUpcomingIndex+direction+total)%total;if(!fromTimer){if(this.upcomingSliderTimer)clearInterval(this.upcomingSliderTimer);this.upcomingSliderTimer=setInterval(()=>this.moveUpcomingMatch(1,true),6000);}this.cdr.markForCheck();}
   team(id:string):Team|undefined{return this.teams.find(t=>t.id===id);}
   get selectedCup():PostseasonCup|undefined{return this.postseasonCups.find(cup=>cup.type===this.activeCupType);}
+  cupRoundMatches(cup:PostseasonCup,round:number):PostseasonCupMatch[]{return cup.matches.filter(match=>match.roundNumber===round).sort((a,b)=>a.matchNumber-b.matchNumber);}
+  cupSideMatches(cup:PostseasonCup,round:number,side:'left'|'right'):PostseasonCupMatch[]{const matches=this.cupRoundMatches(cup,round);if(round===1)return side==='left'?matches.slice(0,2):matches.slice(2,4);return side==='left'?matches.slice(0,1):matches.slice(1,2);}
+  cupFinal(cup:PostseasonCup):PostseasonCupMatch|undefined{return this.cupRoundMatches(cup,3)[0];}
   setCompetitionView(view:'table'|'cups'):void{this.competitionView=view;if(view==='cups'&&!this.selectedCup)this.activeCupType=this.postseasonCups[0]?.type==='PLATA'?'PLATA':'ORO';}
   cupRoundName(round:number):string{return round===1?'CUARTOS':round===2?'SEMIFINAL':'FINAL';}
   cupWinner(match:PostseasonCupMatch):string{if(match.homeScore===null||match.awayScore===null)return '';if(match.homeScore===match.awayScore)return match.winnerTeamId?this.team(match.winnerTeamId)?.name||'Ganador a confirmar':'Ganador por penales a confirmar';return this.team(match.homeScore>match.awayScore?match.homeTeamId:match.awayTeamId)?.name||'Ganador';}
