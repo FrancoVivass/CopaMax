@@ -342,11 +342,11 @@
               <article *ngFor="let match of cupSideMatches(cup, 1, 'left')">
                 <small>CRUCE {{ match.matchNumber }}</small>
                 <div>
-                  <span>{{ match.homeName }}</span
+                  <span class="bracket-team"><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" /><span>{{ match.homeName }}</span></span
                   ><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b>
                 </div>
                 <div>
-                  <span>{{ match.awayName }}</span
+                  <span class="bracket-team"><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" /><span>{{ match.awayName }}</span></span
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
@@ -355,16 +355,18 @@
               <article *ngFor="let match of cupSideMatches(cup, 2, 'left')">
                 <small>SEMIFINAL</small>
                 <div>
-                  <span>{{ match.homeName }}</span
+                  <span class="bracket-team"><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" /><span>{{ match.homeName }}</span></span
                   ><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b>
                 </div>
                 <div>
-                  <span>{{ match.awayName }}</span
+                  <span class="bracket-team"><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" /><span>{{ match.awayName }}</span></span
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
               <article class="bracket-placeholder" *ngIf="!cupSideMatches(cup, 2, 'left').length"><small>SEMIFINAL 1</small><div><span>Ganador cruce 1</span><b>—</b></div><div><span>Ganador cruce 2</span><b>—</b></div></article>
             </div>
+            <div class="bracket-center">
+              <div class="finalist-slot finalist-top"><small>FINALISTA 1</small><b>{{ cupFinal(cup)?.homeName || 'Ganador semifinal 1' }}</b></div>
             <div class="bracket-trophy">
               <img
                 [src]="
@@ -376,15 +378,17 @@
               /><strong>{{ cup.championTeamName || 'CAMINO AL TÍTULO' }}</strong
               ><small>{{ cup.matches.length ? 'FINAL EN JUEGO' : 'CUADRO A CONFIRMAR' }}</small>
             </div>
+              <div class="finalist-slot finalist-bottom"><small>FINALISTA 2</small><b>{{ cupFinal(cup)?.awayName || 'Ganador semifinal 2' }}</b></div>
+            </div>
             <div class="bracket-semis bracket-right">
               <article *ngFor="let match of cupSideMatches(cup, 2, 'right')">
                 <small>SEMIFINAL</small>
                 <div>
-                  <span>{{ match.homeName }}</span
+                  <span class="bracket-team"><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" /><span>{{ match.homeName }}</span></span
                   ><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b>
                 </div>
                 <div>
-                  <span>{{ match.awayName }}</span
+                  <span class="bracket-team"><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" /><span>{{ match.awayName }}</span></span
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
@@ -394,11 +398,11 @@
               <article *ngFor="let match of cupSideMatches(cup, 1, 'right')">
                 <small>CUARTOS</small>
                 <div>
-                  <span>{{ match.homeName }}</span
+                  <span class="bracket-team"><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" /><span>{{ match.homeName }}</span></span
                   ><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b>
                 </div>
                 <div>
-                  <span>{{ match.awayName }}</span
+                  <span class="bracket-team"><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" /><span>{{ match.awayName }}</span></span
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
