@@ -46,3 +46,6 @@
 
 .footer-bottom a{color:#13aff2}
 .cup-presentation{position:fixed!important;inset:0!important;z-index:9999!important;width:100vw;min-height:100dvh!important}
+.presentation-bracket{grid-template-columns:1.2fr .86fr 1.28fr .86fr 1.2fr;gap:22px}
+.presentation-final-stage img{width:148px;height:220px}
+@media(max-width:760px){.presentation-bracket{grid-template-columns:1fr .95fr 1.2fr .95fr 1fr;gap:5px}.presentation-final-stage img{width:82px;height:132px}}
