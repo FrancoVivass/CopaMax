@@ -338,16 +338,6 @@
             ><span>CUARTOS</span>
           </div>
           <div class="bracket-grid">
-            <svg class="bracket-lines" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
-              <g class="bracket-line-set">
-                <path d="M215 145 H270 M215 285 H270 M270 145 V285 M270 215 H350" />
-                <path d="M215 365 H270 M215 425 H270 M270 365 V425 M270 395 H350" />
-                <path d="M350 215 H410 V95 H440 M350 395 H410 V405 H440" />
-                <path d="M785 145 H730 M785 285 H730 M730 145 V285 M730 215 H650" />
-                <path d="M785 365 H730 M785 425 H730 M730 365 V425 M730 395 H650" />
-                <path d="M650 215 H590 V95 H560 M650 395 H590 V405 H560" />
-              </g>
-            </svg>
             <div class="bracket-side bracket-left">
               <article *ngFor="let match of cupSideMatches(cup, 1, 'left')">
                 <small>CRUCE {{ match.matchNumber }}</small>
