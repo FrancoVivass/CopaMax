@@ -250,11 +250,12 @@
         Ver copas <span>✦</span>
       </button>
     </div>
-    <div class="cup-presentation" *ngIf="cupPresentationVisible" [class.is-playing]="cupPresentationStarted" role="dialog" aria-modal="true" aria-label="Presentación de la copa">
+    <div class="cup-presentation" *ngIf="cupPresentationVisible" [class.is-playing]="cupPresentationStarted" [class.is-paused]="presentationPaused" role="dialog" aria-modal="true" aria-label="Presentación de la copa">
       <div class="cup-presentation-glow"></div>
       <div class="cup-presentation-content">
         <button class="presentation-close" type="button" aria-label="Cerrar presentación" (click)="closeCupPresentation()">×</button>
-        <span class="cup-presentation-kicker">COPA MAX · {{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }} · PRESENTACIÓN OFICIAL</span>
+        <div class="presentation-broadcast-bar"><span>● EN VIVO · PRESENTACIÓN OFICIAL</span><span>{{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }} · {{ activeTournamentId ? 'TORNEO ACTUAL' : 'COPA MAX' }}</span></div>
+        <span class="cup-presentation-kicker">COPA MAX · {{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }} · EL CAMINO A LA GLORIA</span>
         <h2>{{ cupPresentationStarted ? 'El camino empieza ahora.' : 'El camino a la copa.' }}</h2>
         <p>{{ cupPresentationStarted ? 'Ocho equipos. Cuatro rondas. Un solo campeón.' : 'Los escudos van tomando su lugar. Prepará la historia.' }}</p>
         <div class="presentation-timeline"><span class="presentation-step step-groups">CLASIFICADOS</span><i></i><span class="presentation-step step-quarters">CUARTOS</span><i></i><span class="presentation-step step-semis">SEMIFINALES</span><i></i><span class="presentation-step step-final">FINAL</span></div>
@@ -274,7 +275,8 @@
         </div>
         <div class="presentation-caption">{{ cupPresentationStarted ? 'La ciudad ya tiene su camino. Ahora falta escribir la historia.' : 'Activá la presentación para revelar cada cruce.' }}</div>
         <button class="presentation-start" *ngIf="!cupPresentationStarted" (click)="startCupPresentation()">VER LA PRESENTACIÓN <span>↗</span></button>
-        <button class="presentation-skip" *ngIf="cupPresentationStarted" (click)="closeCupPresentation()">CERRAR PRESENTACIÓN</button>
+        <div class="presentation-controls" *ngIf="cupPresentationStarted"><button type="button" (click)="togglePresentationPause()">{{ presentationPaused ? '▶ CONTINUAR' : 'Ⅱ PAUSAR' }}</button><button type="button" (click)="restartCupPresentation()">↻ REINICIAR</button><button type="button" (click)="togglePresentationMute()">{{ presentationMuted ? '🔇 SONIDO OFF' : '♫ SONIDO ON' }}</button><button type="button" (click)="closeCupPresentation()">SALIR ✕</button></div>
+        <button class="presentation-skip" *ngIf="!cupPresentationStarted" (click)="closeCupPresentation()">SALIR</button>
       </div>
     </div>
     <div class="standings-card" *ngIf="competitionView === 'table'">
