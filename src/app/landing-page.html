@@ -363,6 +363,7 @@
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
+              <article class="bracket-placeholder" *ngIf="!cupSideMatches(cup, 2, 'left').length"><small>SEMIFINAL 1</small><div><span>Ganador cruce 1</span><b>—</b></div><div><span>Ganador cruce 2</span><b>—</b></div></article>
             </div>
             <div class="bracket-trophy">
               <img
@@ -387,6 +388,7 @@
                   ><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b>
                 </div>
               </article>
+              <article class="bracket-placeholder" *ngIf="!cupSideMatches(cup, 2, 'right').length"><small>SEMIFINAL 2</small><div><span>Ganador cruce 3</span><b>—</b></div><div><span>Ganador cruce 4</span><b>—</b></div></article>
             </div>
             <div class="bracket-side bracket-right">
               <article *ngFor="let match of cupSideMatches(cup, 1, 'right')">
