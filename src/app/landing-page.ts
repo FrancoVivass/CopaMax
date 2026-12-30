@@ -13,7 +13,7 @@ interface Sponsor {id:string;name:string;logo:string;url:string;category:string;
 
 @Component({selector:'app-landing-page',standalone:true,imports:[CommonModule,FormsModule,RouterLink,VectorIconComponent],templateUrl:'./landing-page.html',styleUrl:'./landing-page.scss'})
 export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
-  menuOpen=false;activeZone:Zone='A';activeMatchZone:MatchZone='ALL';activeView:'fixture'|'results'='fixture';competitionView:'table'|'cups'='table';activeCupType:'ORO'|'PLATA'='ORO';cupPresentationVisible=false;cupPresentationStarted=false;
+  menuOpen=false;activeZone:Zone='A';activeMatchZone:MatchZone='ALL';activeView:'fixture'|'results'='fixture';competitionView:'table'|'cups'='table';activeCupType:'ORO'|'PLATA'='ORO';cupPresentationVisible=false;cupPresentationStarted=false;private presentationTimer?:ReturnType<typeof setTimeout>;
   activeYear=new Date().getFullYear();availableYears:number[]=[];availableTournaments:TournamentSummary[]=[];activeTournamentId='';activeRound=1;loadingData=false;
   teams:Team[]=[];matches:Match[]=[];rounds:number[]=[];selectedRound=0;sponsors:Sponsor[]=[];postseasonCups:PostseasonCup[]=[];scorers:TournamentScorer[]=[];
   private revealObserver?:IntersectionObserver;
@@ -41,7 +41,7 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
     }),{threshold:.12});
     this.observeRevealElements();
   }
-  ngOnDestroy():void{this.revealObserver?.disconnect();if(this.upcomingSliderTimer)clearInterval(this.upcomingSliderTimer);}
+  ngOnDestroy():void{this.revealObserver?.disconnect();if(this.upcomingSliderTimer)clearInterval(this.upcomingSliderTimer);this.closeCupPresentation();}
   private observeRevealElements():void{
     if(!this.revealObserver)return;
       document.querySelectorAll('.intro-top,.intro-body,.stat-strip,.teams-content>.eyebrow,.teams-title-row,.teams-footer,.sponsors-heading,.sponsor-card,.competition-head,.standings-card,.fixtures-card,.scorers-heading,.scorer-feature,.next-content,.quote-section blockquote').forEach((el,i)=>{
@@ -77,9 +77,10 @@ export class LandingPage implements OnInit,AfterViewInit,OnDestroy {
   cupSideMatches(cup:PostseasonCup,round:number,side:'left'|'right'):PostseasonCupMatch[]{const matches=this.cupRoundMatches(cup,round);if(round===1){const left=matches.filter(match=>{const homeSeed=cup.entries.find(entry=>entry.teamId===match.homeTeamId)?.seed||99;const awaySeed=cup.entries.find(entry=>entry.teamId===match.awayTeamId)?.seed||99;return Math.min(homeSeed,awaySeed)<=4;});const right=matches.filter(match=>!left.includes(match));return side==='left'?left:right;}return side==='left'?matches.slice(0,1):matches.slice(1,2);}
   cupFinal(cup:PostseasonCup):PostseasonCupMatch|undefined{return this.cupRoundMatches(cup,3)[0];}
   setCompetitionView(view:'table'|'cups'):void{this.competitionView=view;if(view==='cups'&&!this.selectedCup)this.activeCupType=this.postseasonCups[0]?.type==='PLATA'?'PLATA':'ORO';}
-  openCupPresentation():void{if(!this.selectedCup)return;this.cupPresentationVisible=true;this.cupPresentationStarted=false;}
-  startCupPresentation():void{this.cupPresentationStarted=true;this.playCupSound();window.setTimeout(()=>{this.cupPresentationVisible=false;this.cdr.markForCheck();},18000);}
-  skipCupPresentation():void{this.cupPresentationVisible=false;}
+  openCupPresentation():void{if(!this.selectedCup)return;this.cupPresentationVisible=true;this.cupPresentationStarted=false;if(typeof document!=='undefined')document.body.style.overflow='hidden';}
+  startCupPresentation():void{this.cupPresentationStarted=true;this.playCupSound();if(this.presentationTimer)clearTimeout(this.presentationTimer);this.presentationTimer=setTimeout(()=>this.closeCupPresentation(),18000);}
+  closeCupPresentation():void{this.cupPresentationVisible=false;if(this.presentationTimer)clearTimeout(this.presentationTimer);if(typeof document!=='undefined')document.body.style.overflow='';}
+  skipCupPresentation():void{this.closeCupPresentation();}
   private playCupSound():void{try{const AudioCtx=window.AudioContext||(window as any).webkitAudioContext;const ctx=new AudioCtx();const notes=[196,220,247,262,294,330,392,440,523];notes.forEach((frequency,index)=>{const oscillator=ctx.createOscillator();const gain=ctx.createGain();const start=index*.42;oscillator.type=index%3===0?'triangle':'sine';oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.0001,ctx.currentTime+start);gain.gain.exponentialRampToValueAtTime(index>6?.09:.045,ctx.currentTime+start+.04);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+start+.32);oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(ctx.currentTime+start);oscillator.stop(ctx.currentTime+start+.36);});window.setTimeout(()=>ctx.close(),4300);}catch{}}
   cupRoundName(round:number):string{return round===1?'CUARTOS':round===2?'SEMIFINAL':'FINAL';}
   cupWinner(match:PostseasonCupMatch):string{if(match.homeScore===null||match.awayScore===null)return '';if(match.homeScore===match.awayScore)return match.winnerTeamId?this.team(match.winnerTeamId)?.name||'Ganador a confirmar':'Ganador por penales a confirmar';return this.team(match.homeScore>match.awayScore?match.homeTeamId:match.awayTeamId)?.name||'Ganador';}

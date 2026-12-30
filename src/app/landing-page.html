@@ -251,7 +251,31 @@
       </button>
     </div>
     <div class="cup-presentation" *ngIf="cupPresentationVisible" [class.is-playing]="cupPresentationStarted" role="dialog" aria-modal="true" aria-label="Presentación de la copa">
-      <div class="cup-presentation-glow"></div><div class="cup-presentation-content"><span class="cup-presentation-kicker">COPA MAX · {{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }}</span><h2>{{ cupPresentationStarted ? 'El camino empieza ahora.' : 'El camino a la copa.' }}</h2><p>{{ cupPresentationStarted ? 'Ocho equipos. Cuatro rondas. Un solo campeón.' : 'Una presentación especial para esta copa.' }}</p><div class="presentation-timeline"><span class="presentation-step step-groups">FASE DE GRUPOS</span><i></i><span class="presentation-step step-quarters">CUARTOS</span><i></i><span class="presentation-step step-semis">SEMIFINALES</span><i></i><span class="presentation-step step-final">FINAL</span></div><div class="presentation-stage"><span class="presentation-team presentation-team-left">CUARTOS</span><span class="presentation-team presentation-team-right">CUARTOS</span><span class="presentation-semifinal presentation-semifinal-left">SEMIFINAL</span><span class="presentation-semifinal presentation-semifinal-right">SEMIFINAL</span><div class="presentation-finalist finalist-presentation-top">FINALISTA 1</div><div class="presentation-finalist finalist-presentation-bottom">FINALISTA 2</div><img [src]="activeCupType === 'ORO' ? '/assets/trofeo-copa-oro.png' : '/assets/trofeo-copa-plata.png'" [alt]="'Trofeo '+activeCupType" /><strong>FINAL</strong></div><div class="presentation-caption">{{ cupPresentationStarted ? 'La ciudad ya tiene su camino. Ahora falta escribir la historia.' : 'Cuartos · semifinales · final' }}</div><button class="presentation-start" *ngIf="!cupPresentationStarted" (click)="startCupPresentation()">VER LA PRESENTACIÓN <span>↗</span></button><button class="presentation-skip" *ngIf="!cupPresentationStarted" (click)="skipCupPresentation()">SALTAR</button></div>
+      <div class="cup-presentation-glow"></div>
+      <div class="cup-presentation-content">
+        <button class="presentation-close" type="button" aria-label="Cerrar presentación" (click)="closeCupPresentation()">×</button>
+        <span class="cup-presentation-kicker">COPA MAX · {{ activeCupType === 'ORO' ? 'COPA ORO' : 'COPA PLATA' }} · PRESENTACIÓN OFICIAL</span>
+        <h2>{{ cupPresentationStarted ? 'El camino empieza ahora.' : 'El camino a la copa.' }}</h2>
+        <p>{{ cupPresentationStarted ? 'Ocho equipos. Cuatro rondas. Un solo campeón.' : 'Los escudos van tomando su lugar. Prepará la historia.' }}</p>
+        <div class="presentation-timeline"><span class="presentation-step step-groups">CLASIFICADOS</span><i></i><span class="presentation-step step-quarters">CUARTOS</span><i></i><span class="presentation-step step-semis">SEMIFINALES</span><i></i><span class="presentation-step step-final">FINAL</span></div>
+        <div class="presentation-bracket" *ngIf="selectedCup as presentationCup">
+          <div class="presentation-column presentation-quarter presentation-quarter-left">
+            <small class="presentation-round-title">CUARTOS</small>
+            <article *ngFor="let match of cupSideMatches(presentationCup, 1, 'left'); let i = index" class="presentation-match" [style.--reveal-order]="i">
+              <span class="presentation-match-label">CRUCE {{ match.matchNumber }}</span>
+              <div><span><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" />{{ match.homeName }}</span><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b></div>
+              <div><span><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" />{{ match.awayName }}</span><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b></div>
+            </article>
+          </div>
+          <div class="presentation-column presentation-semi presentation-semi-left"><small class="presentation-round-title">SEMIFINAL</small><article class="presentation-match presentation-placeholder"><span>GANADOR CRUCE 1</span><span>GANADOR CRUCE 2</span></article></div>
+          <div class="presentation-final-stage"><span class="presentation-finalist finalist-presentation-top">FINALISTA 1</span><img [src]="activeCupType === 'ORO' ? '/assets/trofeo-copa-oro.png' : '/assets/trofeo-copa-plata.png'" [alt]="'Trofeo '+activeCupType" /><strong>FINAL</strong><span class="presentation-finalist finalist-presentation-bottom">FINALISTA 2</span></div>
+          <div class="presentation-column presentation-semi presentation-semi-right"><small class="presentation-round-title">SEMIFINAL</small><article class="presentation-match presentation-placeholder"><span>GANADOR CRUCE 3</span><span>GANADOR CRUCE 4</span></article></div>
+          <div class="presentation-column presentation-quarter presentation-quarter-right"><small class="presentation-round-title">CUARTOS</small><article *ngFor="let match of cupSideMatches(presentationCup, 1, 'right'); let i = index" class="presentation-match" [style.--reveal-order]="i + 2"><span class="presentation-match-label">CRUCE {{ match.matchNumber }}</span><div><span><img [src]="match.homeLogo || '/assets/copamax-dolores.png'" [alt]="match.homeName" />{{ match.homeName }}</span><b>{{ match.homeScore === null ? '—' : match.homeScore }}</b></div><div><span><img [src]="match.awayLogo || '/assets/copamax-dolores.png'" [alt]="match.awayName" />{{ match.awayName }}</span><b>{{ match.awayScore === null ? '—' : match.awayScore }}</b></div></article></div>
+        </div>
+        <div class="presentation-caption">{{ cupPresentationStarted ? 'La ciudad ya tiene su camino. Ahora falta escribir la historia.' : 'Activá la presentación para revelar cada cruce.' }}</div>
+        <button class="presentation-start" *ngIf="!cupPresentationStarted" (click)="startCupPresentation()">VER LA PRESENTACIÓN <span>↗</span></button>
+        <button class="presentation-skip" *ngIf="cupPresentationStarted" (click)="closeCupPresentation()">CERRAR PRESENTACIÓN</button>
+      </div>
     </div>
     <div class="standings-card" *ngIf="competitionView === 'table'">
       <div class="card-heading">
